@@ -158,10 +158,11 @@ def test_chat_uses_tools_with_user_permissions(make_client):
     body = r.json()
     assert body["reply"] == "Found 7 invoices."
     assert body["attachments"] and body["attachments"][0]["filename"].startswith("Sales_Invoice")
+    assert "10 rows" in body["attachments"][0]["label"]
     second = c.claude.requests[1]
     tool_result = second["messages"][-1]["content"][0]
     assert tool_result["type"] == "tool_result" and tool_result["is_error"] is False
-    assert json.loads(tool_result["content"])["count"] == 7
+    assert json.loads(tool_result["content"])["count"] == 10
     # system prompt is role-aware and read-only
     system = second["system"][0]["text"]
     assert "Sara Sales" in system and "READ-ONLY" in system and "pipeline" in system

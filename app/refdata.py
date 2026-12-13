@@ -91,3 +91,45 @@ def _cell(v: Any) -> Any:
     if hasattr(v, "isoformat"):
         return v.isoformat()
     return v
+
+
+MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+
+
+def load_targets(path: Path | None) -> list[dict]:
+    """PM_CH_REF_DATA: Team | Type | PM | CH | Country | Brand | Month | Quarter | Target (USD) |
+    Margin Rate | Margin Value (USD). Returns rows with a numeric 'month' (1-12)."""
+    if not path:
+        return []
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    try:
+        ws = wb.worksheets[0]
+        rows = ws.iter_rows(values_only=True)
+        header = [_norm(h) for h in next(rows, [])]
+
+        def col(*names):
+            for n in names:
+                for i, h in enumerate(header):
+                    if h.startswith(n):
+                        return i
+            return None
+        idx = {k: col(*v) for k, v in {
+            "team": ("team",), "type": ("type",), "pm": ("pm",), "ch": ("ch",), "country": ("country",),
+            "brand": ("brand",), "month": ("month",), "target": ("target",), "margin": ("margin value",),
+        }.items()}
+        out = []
+        for r in rows:
+            if not r or all(v is None for v in r):
+                continue
+            get = lambda k: r[idx[k]] if idx[k] is not None and idx[k] < len(r) else None  # noqa: E731
+            m = str(get("month") or "").strip().upper()[:3]
+            if m not in MONTHS:
+                continue
+            out.append({"team": str(get("team") or "").strip(), "type": str(get("type") or "").strip(),
+                        "pm": str(get("pm") or "").strip(), "ch": str(get("ch") or "").strip(),
+                        "country": str(get("country") or "").strip(), "brand": str(get("brand") or "").strip(),
+                        "month": MONTHS.index(m) + 1, "target": float(get("target") or 0),
+                        "margin": float(get("margin") or 0)})
+        return out
+    finally:
+        wb.close()

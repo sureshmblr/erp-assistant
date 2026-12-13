@@ -87,6 +87,20 @@ def login(client, user="sales@example.com", pwd="sales-pass"):
     return r.json()
 
 
+def targets_bytes():
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "DATA"
+    ws.append(["Team", "Type", "PM", "CH", "Country", "Brand", "Month", "Quarter", "Target (USD)", "Margin Rate",
+               "Margin Value (USD)"])
+    ws.append(["TEAM1", "CH", "VP", "MR", "UAE", "Crestron", "NOV", "Q4", 1000, 0.2, 200])
+    ws.append(["TEAM1", "CH", "VP", "MR", "UAE", "Crestron", "DEC", "Q4", 5000, 0.2, 1000])
+    ws.append(["TEAM2", "CH", "SC", "SA", "UAE", "SMART", "NOV", "Q4", 400, 0.15, 60])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 def team_ref_bytes():
     wb = openpyxl.Workbook()
     ws = wb.active

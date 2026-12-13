@@ -3,7 +3,7 @@ import io
 import openpyxl
 import pytest
 
-from tests.conftest import login, team_ref_bytes
+from tests.conftest import login, targets_bytes, team_ref_bytes
 
 
 @pytest.fixture
@@ -105,3 +105,39 @@ def test_allocation_india(admin):
     rows = table(wb["India Allocation_ALL"])
     assert [r["SO Number"] for r in rows] == ["SO-5"]
     assert rows[0]["Ready to deliver"] == 2 and rows[0]["Warehouse & Qty"] == "Stores - INDIA: 2"
+
+
+def upload_targets(c):
+    r = c.post("/api/refdata/targets", files={"file": ("PM_CH_REF_DATA.xlsx", targets_bytes(), "application/octet-stream")})
+    assert r.status_code == 200
+
+
+def test_sales_performance_margins(admin):
+    upload_targets(admin)
+    body, wb = run(admin, "sales_performance", mode="MEA", from_date="2026-01-01", to_date="2026-11-30")
+    assert wb.sheetnames[:7] == ["Sales_Invoice_With_Margin", "BY_TEAM", "BY_SALESPERSON", "BY_BRAND", "BY_PM",
+                                 "BY_PM_BRAND_SP_TEAM", "MONTHLY"]
+    rows = {r["Sales Invoice"]: r for r in table(wb["Sales_Invoice_With_Margin"])}
+    assert set(rows) == {f"SINV-{i:04d}" for i in range(1, 11)}   # internal, India, Internal SP, JC, draft out
+    assert rows["SINV-0001"]["Margin %"] == 20 and rows["SINV-0001"]["Margin source"] == "invoice"
+    assert rows["SINV-0008"]["Margin %"] == 10                      # old quote without margin: avg 20 / 2
+    assert rows["SINV-0008"]["_Linked_Quote_Ref"] == "QN-0003"
+    assert rows["SINV-0009"]["Margin %"] == 15                      # quote 18%, SMART shipping 10% -> 13%
+    assert "SMART" in rows["SINV-0009"]["Margin source"]
+    assert rows["SINV-0010"]["Margin %"] == 13                      # Qatar customs 8% capped at 5%
+    assert rows["SINV-0001"]["CH"] == "MR" and rows["SINV-0001"]["TEAM"] == "TEAM1"
+    assert rows["SINV-0002"]["Net_Amount_USD"] == round(200 / 3.67, 2)
+    ws = wb["Sales_Invoice_With_Margin"]
+    assert str(ws["P2"].value).startswith("=IFERROR(Q2/O2")
+    team = {r["TEAM"]: r for r in table(wb["BY_TEAM"])}
+    assert team["TEAM1"]["Target Revenue USD"] == 1000              # DEC target outside the period
+    assert team["TEAM1"]["% Revenue achievement"] == round(3800 / 3.67 / 1000 * 100, 1)
+    assert "margin USD 222.07" in body["summary"]
+    assert "net USD 1,335.15" in body["summary"]
+
+
+def test_sales_performance_jc_only(admin):
+    _, wb = run(admin, "sales_performance", mode="JC only", from_date="2026-01-01", to_date="2026-11-30")
+    rows = table(wb["Sales_Invoice_With_Margin"])
+    assert [r["Sales Invoice"] for r in rows] == ["SINV-0014"]
+    assert rows[0]["Net_Amount_USD"] == 100 and rows[0]["Margin Value USD"] == 30
