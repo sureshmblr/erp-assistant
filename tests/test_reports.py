@@ -71,3 +71,37 @@ def test_stock_ageing_not_for_plain_sales_user(make_client):
     c = make_client()
     me = login(c)
     assert "stock_ageing" not in [r["id"] for r in me["reports"]]
+
+
+def test_allocation_mea(admin):
+    body, wb = run(admin, "allocation", region="MEA")
+    assert wb.sheetnames[0] == "MEA Allocation_ALL"
+    assert {"TEAM TEAM1", "TEAM TEAM2", "PM Vikesh- VP", "PM Ali- AL"} <= set(wb.sheetnames)
+    rows = {r["SO Number"]: r for r in table(wb["MEA Allocation_ALL"])}
+    assert set(rows) == {"SO-1", "SO-2", "SO-3"}           # internal customer excluded, completed not open
+    so1, so2, so3 = rows["SO-1"], rows["SO-2"], rows["SO-3"]
+    # SO-1 (TEAM1) is first by submission time and picks its team warehouse first
+    assert so1["Ready to deliver"] == 4 and so1["Bal to deliver"] == 0
+    assert so1["Warehouse & Qty"] == "T1-7SEAS - A: 3, Stores - A: 1"
+    assert so1["Available Qty"] == 8 and so1["New Available Qty"] == 4
+    assert so1["Invoiceable Value"] == 2000
+    # SO-2 gets the remaining 4 of 5 and 1 from the incoming PO
+    assert so2["Ready to deliver"] == 4 and so2["Bal to deliver"] == 1
+    assert so2["Allocation against GRN"] == 1 and so2["Backlog Value"] == 520
+    assert so2["PO ref"] == "2026-11-05 PO-1 Crestron Inc (To Receive and Bill)"
+    assert so2["Total Available Qty"] == 8 and so2["Total OPEN yet to Deliver"] == 9
+    assert so2["Net Stock1"] == -1 and so2["Total to take GRN"] == 8 and so2["Net Stock2"] == 7
+    # Draft is shown but not allocated
+    assert so3["Ready to deliver"] == 0 and so3["Status"] == "Draft"
+    ws = wb["MEA Allocation_ALL"]
+    colours = {ws.cell(row=i, column=7).value: ws.cell(row=i, column=1).fill.fgColor.rgb for i in range(4, 7)}
+    assert colours["SO-1"].endswith("C6EFCE") and colours["SO-2"].endswith("FFEB9C") and colours["SO-3"].endswith("F8CBAD")
+    assert "/3.67" in str(ws.cell(row=1, column=31).value)
+    assert "Invoiceable now 4,080.00" in body["summary"]
+
+
+def test_allocation_india(admin):
+    _, wb = run(admin, "allocation", region="India")
+    rows = table(wb["India Allocation_ALL"])
+    assert [r["SO Number"] for r in rows] == ["SO-5"]
+    assert rows[0]["Ready to deliver"] == 2 and rows[0]["Warehouse & Qty"] == "Stores - INDIA: 2"
