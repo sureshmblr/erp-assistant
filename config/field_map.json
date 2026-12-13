@@ -1,0 +1,34 @@
+{
+  "_comment": "Maps business concepts to ERPNext field names. Custom fields (custom_*) are guesses until checked against the live site; fields that don't exist are skipped with a warning in the report.",
+  "quotation": {
+    "doctype": "Quotation",
+    "item_table": "Quotation Item",
+    "sales_team_table": "Sales Team",
+    "fields": {
+      "date": "transaction_date",
+      "quote_to": "party_name",
+      "status": "status",
+      "probability": "custom_probability",
+      "country": "custom_country",
+      "expected_closing_date": "custom_expected_closing_date",
+      "customer_name": "customer_name",
+      "project": "custom_project",
+      "company": "company",
+      "net_total": "base_net_total"
+    },
+    "item_fields": {
+      "brand": "brand",
+      "part_number": "item_code",
+      "item_name": "item_name",
+      "qty": "qty",
+      "net_rate": "base_net_rate",
+      "net_amount": "base_net_amount",
+      "description": "description"
+    },
+    "sales_team_fields": {
+      "sales_person": "sales_person",
+      "allocated_percentage": "allocated_percentage"
+    },
+    "open_statuses": ["Open"]
+  }
+}

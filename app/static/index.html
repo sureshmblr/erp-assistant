@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f3864">
+  <title>ERP Assistant</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/markdown.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <!-- Login -->
+  <main id="login-view" class="login hidden">
+    <form id="login-form" class="card login-card" autocomplete="on">
+      <h1>ERP Assistant</h1>
+      <p class="muted">Sign in with your <span class="erp-name">ERPNext</span> email and password.</p>
+      <label>Email
+        <input id="login-user" name="username" type="email" autocomplete="username" required>
+      </label>
+      <label>Password
+        <input id="login-pass" name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p id="login-error" class="error hidden" role="alert"></p>
+      <button type="submit" class="primary" id="login-btn">Sign in</button>
+      <p class="muted small">Your password is only sent to your ERP to sign you in. You see exactly the data your ERP role allows.</p>
+    </form>
+  </main>
+
+  <!-- App -->
+  <div id="app-view" class="app hidden">
+    <header class="topbar">
+      <button id="menu-btn" class="icon-btn" aria-label="Open menu">&#9776;</button>
+      <div class="brand">ERP Assistant</div>
+      <div class="spacer"></div>
+      <div class="user">
+        <span id="user-name"></span>
+        <span id="user-profiles" class="badges"></span>
+      </div>
+      <button id="logout-btn" class="ghost">Sign out</button>
+    </header>
+
+    <div class="layout">
+      <aside id="sidebar" class="sidebar">
+        <button id="new-chat-btn" class="primary block">+ New chat</button>
+
+        <section>
+          <h2>Reports</h2>
+          <div id="reports-list" class="list"></div>
+        </section>
+
+        <section>
+          <h2>Saved questions</h2>
+          <div id="saved-list" class="list"></div>
+        </section>
+
+        <section>
+          <h2>My uploads</h2>
+          <label class="upload-btn">Upload Excel
+            <input id="upload-input" type="file" accept=".xlsx,.xlsm" hidden>
+          </label>
+          <div id="uploads-list" class="list"></div>
+        </section>
+
+        <section id="refdata-section" class="hidden">
+          <h2>Reference data (admin)</h2>
+          <div id="refdata-list" class="list"></div>
+        </section>
+      </aside>
+      <div id="scrim" class="scrim hidden"></div>
+
+      <main class="chat">
+        <div id="messages" class="messages" aria-live="polite">
+          <div id="welcome" class="welcome">
+            <h2>Hi <span id="welcome-name"></span>, what would you like to know?</h2>
+            <p class="muted">Ask about anything you can see in <span class="erp-name">ERPNext</span>. This version only reads data.</p>
+            <div id="starters" class="starters"></div>
+          </div>
+        </div>
+        <form id="composer" class="composer">
+          <textarea id="input" rows="1" placeholder="Ask about sales, stock, invoices, HR..." required></textarea>
+          <button type="submit" class="primary" id="send-btn" aria-label="Send">Send</button>
+        </form>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+</body>
+</html>

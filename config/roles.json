@@ -1,0 +1,83 @@
+{
+  "_comment": "Role profiles: which ERP roles map to which assistant persona and starter questions. A user can match several profiles.",
+  "profiles": [
+    {
+      "id": "admin",
+      "label": "Management",
+      "roles": ["System Manager", "Administrator"],
+      "focus": "company-wide performance: sales vs target, pipeline, receivables, stock position",
+      "starters": [
+        "Show this month's sales invoices by team with totals in AED and USD",
+        "What is the open pipeline at 75% probability closing this month?",
+        "Top 10 customers by overdue receivables"
+      ]
+    },
+    {
+      "id": "sales",
+      "label": "Sales",
+      "roles": ["Sales User", "Sales Manager", "Sales Master Manager"],
+      "focus": "quotations, sales orders, deliveries pending, customer history",
+      "starters": [
+        "List my open quotations closing this month",
+        "Which of my sales orders are still to deliver and bill?",
+        "Show the last 5 invoices for a customer"
+      ]
+    },
+    {
+      "id": "accounts",
+      "label": "Accounts",
+      "roles": ["Accounts User", "Accounts Manager"],
+      "focus": "receivables, payables, payments, invoices, ledgers",
+      "starters": [
+        "Show overdue sales invoices older than 60 days",
+        "Payments received this week",
+        "Unpaid purchase invoices due in the next 14 days"
+      ]
+    },
+    {
+      "id": "stock",
+      "label": "Stock",
+      "roles": ["Stock User", "Stock Manager", "Item Manager"],
+      "focus": "stock balances, warehouses, reserved and projected quantities, ageing",
+      "starters": [
+        "Stock balance of an item across all warehouses",
+        "Items below reorder level",
+        "Pending purchase receipts this week"
+      ]
+    },
+    {
+      "id": "purchase",
+      "label": "Purchasing",
+      "roles": ["Purchase User", "Purchase Manager"],
+      "focus": "purchase orders, suppliers, items to receive",
+      "starters": [
+        "Purchase orders still to receive",
+        "Spend by supplier this quarter"
+      ]
+    },
+    {
+      "id": "hr",
+      "label": "HR",
+      "roles": ["HR User", "HR Manager"],
+      "focus": "employees, leave, attendance",
+      "starters": [
+        "Who is on leave this week?",
+        "Pending leave applications"
+      ]
+    },
+    {
+      "id": "employee",
+      "label": "Employee",
+      "roles": ["Employee", "Employee Self Service"],
+      "focus": "the user's own leave balance, attendance and expense claims",
+      "starters": [
+        "What is my leave balance?",
+        "Show my attendance this month"
+      ]
+    }
+  ],
+  "default_starters": [
+    "What can you help me with?",
+    "Show my recent documents"
+  ]
+}

@@ -1,0 +1,9 @@
+# SITE_ADDRESS comes from .env, e.g. 203-0-113-10.sslip.io (free HTTPS on a bare IP) or assistant.example.com
+{$SITE_ADDRESS} {
+	encode gzip
+	reverse_proxy app:8000
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 20MB
+	}
+}

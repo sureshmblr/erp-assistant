@@ -1,0 +1,97 @@
+import io
+from types import SimpleNamespace
+
+import httpx
+import openpyxl
+import pytest
+from fastapi.testclient import TestClient
+
+from app.adapters.erpnext import ERPNextAdapter
+from app.agent import Assistant
+from app.config import Settings
+from app.main import create_app
+from app.storage import Storage
+from tests.fake_erpnext import create_fake_erpnext
+
+
+class Block(SimpleNamespace):
+    def model_dump(self, **_):
+        return {k: v for k, v in self.__dict__.items()}
+
+
+class FakeClaude:
+    """Returns scripted responses; records every request."""
+
+    def __init__(self, script):
+        self.script = list(script)
+        self.requests = []
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
+        self.messages = SimpleNamespace(create=self._create)
+
+    async def _create(self, **kwargs):
+        self.requests.append(kwargs)
+        # snapshot messages: the agent mutates the same list later
+        kwargs["messages"] = [dict(m) for m in kwargs["messages"]]
+        step = self.script.pop(0)
+        return step(kwargs) if callable(step) else step
+
+
+def text_response(text):
+    return SimpleNamespace(stop_reason="end_turn", content=[Block(type="text", text=text)])
+
+
+def tool_response(name, args, tid="tu_1"):
+    return SimpleNamespace(stop_reason="tool_use",
+                           content=[Block(type="tool_use", id=tid, name=name, input=args)])
+
+
+@pytest.fixture
+def fake_erp():
+    return create_fake_erpnext()
+
+
+@pytest.fixture
+def make_client(tmp_path, fake_erp):
+    opened = []
+
+    def _make(script=()):
+        settings = Settings(erp_type="erpnext", erp_base_url="http://erp.test", anthropic_api_key="test",
+                            cookie_secure=False)
+        adapter = ERPNextAdapter("http://erp.test", transport_factory=lambda: httpx.ASGITransport(app=fake_erp))
+        storage = Storage(tmp_path / "data")
+        claude = FakeClaude(script)
+        assistant = Assistant(settings, adapter, storage, client=claude)
+        app = create_app(settings, adapter, storage, assistant)
+        client = TestClient(app)
+        client.__enter__()  # one event loop for the client's lifetime
+        opened.append(client)
+        client.claude = claude
+        client.storage = storage
+        return client
+    yield _make
+    for c in opened:
+        c.__exit__(None, None, None)
+
+
+def login(client, user="sales@example.com", pwd="sales-pass"):
+    r = client.post("/api/login", json={"username": user, "password": pwd})
+    assert r.status_code == 200, r.text
+    client.headers["X-CSRF-Token"] = r.json()["csrf_token"]
+    return r.json()
+
+
+def team_ref_bytes():
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "TEAM"
+    ws.append(["MR", "MIDHUN", "TEAM1"])
+    ws.append(["SA", "SALEH", "TEAM2"])
+    wh = wb.create_sheet("WAREHOUSE")
+    wh.append(["Stores - A", "GENERAL"])
+    pm = wb.create_sheet("PM")
+    pm.append(["Brand", "Product Manager"])
+    pm.append(["Crestron", "Vikesh- VP"])
+    pm.append(["SMART", "Sandeep- SC"])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

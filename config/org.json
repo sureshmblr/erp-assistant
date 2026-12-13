@@ -1,0 +1,6 @@
+{
+  "_comment": "Organisation-wide settings used by the assistant and fixed reports. Admins can edit this file on the server.",
+  "company_currency": "AED",
+  "usd_rate": 3.67,
+  "pipeline_from_date": "2026-01-01"
+}
