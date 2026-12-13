@@ -23,12 +23,147 @@
       "qty": "qty",
       "net_rate": "base_net_rate",
       "net_amount": "base_net_amount",
-      "description": "description"
+      "description": "description",
+      "margin_pct": "custom_margin_percent",
+      "shipping_pct": "custom_shipping_percent",
+      "customs_pct": "custom_customs_duty_percent"
     },
     "sales_team_fields": {
       "sales_person": "sales_person",
       "allocated_percentage": "allocated_percentage"
     },
-    "open_statuses": ["Open"]
+    "open_statuses": [
+      "Open"
+    ]
+  },
+  "item": {
+    "doctype": "Item",
+    "fields": {
+      "item_code": "item_code",
+      "item_name": "item_name",
+      "description": "description",
+      "brand": "brand",
+      "part_number": "custom_part_number"
+    }
+  },
+  "warehouse": {
+    "doctype": "Warehouse",
+    "fields": {
+      "company": "company",
+      "disabled": "disabled",
+      "is_group": "is_group"
+    }
+  },
+  "bin": {
+    "doctype": "Bin",
+    "fields": {
+      "item_code": "item_code",
+      "warehouse": "warehouse",
+      "actual_qty": "actual_qty",
+      "stock_value": "stock_value"
+    }
+  },
+  "batch_report": {
+    "report_name": "Batch-Wise Balance History",
+    "item": [
+      "item",
+      "item_code"
+    ],
+    "warehouse": [
+      "warehouse"
+    ],
+    "batch": [
+      "batch",
+      "batch_no"
+    ],
+    "qty": [
+      "balance_qty",
+      "bal_qty"
+    ],
+    "date_filter_from": "2000-01-01"
+  },
+  "batch": {
+    "doctype": "Batch",
+    "fields": {
+      "manufacturing_date": "manufacturing_date",
+      "item": "item"
+    }
+  },
+  "sales_order": {
+    "doctype": "Sales Order",
+    "item_table": "Sales Order Item",
+    "sales_team_table": "Sales Team",
+    "fields": {
+      "date": "transaction_date",
+      "submission_datetime": "custom_submission_date_time",
+      "status": "status",
+      "company": "company",
+      "customer": "customer",
+      "customer_name": "customer_name",
+      "customer_po": "po_no",
+      "net_total": "base_net_total"
+    },
+    "item_fields": {
+      "item_code": "item_code",
+      "brand": "brand",
+      "qty": "qty",
+      "delivered_qty": "delivered_qty",
+      "net_rate": "base_net_rate",
+      "net_amount": "base_net_amount",
+      "delivery_date": "delivery_date",
+      "eta_history": "custom_eta_history",
+      "quotation": "prevdoc_docname",
+      "item_name": "item_name",
+      "description": "description"
+    },
+    "sales_team_fields": {
+      "sales_person": "sales_person",
+      "allocated_percentage": "allocated_percentage"
+    }
+  },
+  "purchase_order": {
+    "doctype": "Purchase Order",
+    "item_table": "Purchase Order Item",
+    "fields": {
+      "date": "transaction_date",
+      "status": "status",
+      "supplier": "supplier",
+      "supplier_name": "supplier_name",
+      "company": "company",
+      "is_internal_supplier": "is_internal_supplier"
+    },
+    "item_fields": {
+      "item_code": "item_code",
+      "qty": "qty",
+      "received_qty": "received_qty",
+      "sales_order": "sales_order"
+    }
+  },
+  "sales_invoice": {
+    "doctype": "Sales Invoice",
+    "item_table": "Sales Invoice Item",
+    "sales_team_table": "Sales Team",
+    "fields": {
+      "date": "posting_date",
+      "status": "status",
+      "company": "company",
+      "customer": "customer",
+      "customer_name": "customer_name",
+      "country": "custom_country"
+    },
+    "item_fields": {
+      "item_code": "item_code",
+      "brand": "brand",
+      "qty": "qty",
+      "net_rate": "base_net_rate",
+      "net_amount": "base_net_amount",
+      "sales_order": "sales_order",
+      "so_detail": "so_detail",
+      "margin_pct": "custom_margin_percent"
+    },
+    "sales_team_fields": {
+      "sales_person": "sales_person",
+      "allocated_percentage": "allocated_percentage"
+    }
   }
 }

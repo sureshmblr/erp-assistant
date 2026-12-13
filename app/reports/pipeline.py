@@ -89,7 +89,8 @@ class PipelineReport(FixedReport):
 
         # Validate mapped field names against the live doctypes; skip unknown ones.
         parent_fields = await self._existing(ctx, dt, fm["fields"], warnings)
-        item_fields = await self._existing(ctx, item_dt, fm["item_fields"], warnings)
+        item_fields = await self._existing(ctx, item_dt, {k: v for k, v in fm["item_fields"].items() if k in (
+            "brand", "part_number", "item_name", "qty", "net_rate", "net_amount", "description")}, warnings)
         team_fields = await self._existing(ctx, team_dt, fm["sales_team_fields"], warnings)
 
         fields = ["name"] + [f"{v} as {k}" for k, v in parent_fields.items()]

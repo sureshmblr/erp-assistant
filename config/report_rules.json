@@ -1,0 +1,30 @@
+{
+  "_comment": "Business rules for fixed reports, taken from the admin's prompt documents. Matching is case-insensitive 'contains'. Edit on the server; no code change needed.",
+  "usd_rate": 3.67,
+  "india_companies": ["Avientek Electronics Trading Private Limited", "Avientek Electronics Trading PVT. LTD"],
+  "exclude_companies_mea": ["Establishment al-Wasa'it For communications and information Technology",
+                            "Avientek Electronics Trading Private Limited", "Avientek Electronics Trading PVT. LTD"],
+  "exclude_warehouses": ["DEMO", "RMA", "MISSING", "RHS", "AETPL", "AETPLS", "NOT IN USE"],
+  "exclude_warehouses_india": ["DEMO", "RMA", "MISSING", "NOT IN USE"],
+  "exclude_customers": ["Avientek"],
+  "exclude_suppliers": ["Avientek"],
+  "exclude_sales_persons": ["Internal"],
+  "open_so_statuses": ["To Deliver and Bill", "Draft"],
+  "open_po_statuses": ["To Receive and Bill"],
+  "allocation_skip_sales_orders": ["SO-WLL-26-00225", "SO-LLC-26-00785"],
+  "sales": {
+    "from_date": "2026-01-01",
+    "exclude_companies": ["PVT. LTD", "Private Limited"],
+    "exclude_sales_persons": ["Internal", "MANU", "Nagma Rafath"],
+    "exclude_pm_codes": ["JC"],
+    "low_margin_cutoff_date": "2026-04-01",
+    "smart_brand": "SMART",
+    "smart_shipping_floor_pct": 15,
+    "smart_shipping_assumed_pct": 13,
+    "qatar_customs_cap_pct": 5,
+    "quote_margin_overrides": {"QN-FZCO-26-00051-4": 17.7, "QN-FZCO-26-00067": 15.6}
+  },
+  "pipeline_probability_for_dashboard": 75,
+  "stock_offer_categories": ["Audio Visual- AV", "Pro- AV Products", "Education-EDU", "AV Display",
+                             "Unified Communication- UC", "Unified Communication- UC- Logitech", "ETS Products"]
+}

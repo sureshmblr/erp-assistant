@@ -16,11 +16,15 @@ def _norm(s: Any) -> str:
 class TeamRef:
     """Parsed TEAM_REF workbook (sheets TEAM, WAREHOUSE, PM)."""
     person_team: dict[str, str] = field(default_factory=dict)   # normalised sales person name/code -> team
+    person_code: dict[str, str] = field(default_factory=dict)   # normalised sales person name -> short code (CH)
     warehouse_team: dict[str, str] = field(default_factory=dict)
     brand_pm: dict[str, str] = field(default_factory=dict)
 
     def team_for(self, sales_person: str | None) -> str:
         return self.person_team.get(_norm(sales_person), "") if sales_person else ""
+
+    def code_for(self, sales_person: str | None) -> str:
+        return self.person_code.get(_norm(sales_person), "") if sales_person else ""
 
     def pm_for(self, brand: str | None) -> str:
         return self.brand_pm.get(_norm(brand), "") if brand else ""
@@ -40,6 +44,8 @@ class TeamRef:
                 for key in (name, code):
                     if key and _norm(key) not in ref.person_team:
                         ref.person_team[_norm(key)] = str(team).strip()
+                if name and code:
+                    ref.person_code.setdefault(_norm(name), str(code).strip())
         if "WAREHOUSE" in sheets:
             for row in sheets["WAREHOUSE"].iter_rows(values_only=True):
                 wh, team = (list(row) + [None, None])[:2]

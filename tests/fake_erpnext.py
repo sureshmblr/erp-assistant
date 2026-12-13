@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import secrets
+from datetime import date, timedelta
 
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import JSONResponse
@@ -26,6 +27,8 @@ PERMS = {
     "Salary Slip": {"HR User", "HR Manager"},
     "User": {"System Manager"},
 }
+for _dt in ("Warehouse", "Bin", "Item", "Batch", "Sales Order", "Purchase Order"):
+    PERMS[_dt] = {"Stock User", "Sales Manager", "System Manager"}
 
 META = {
     "Quotation": ["transaction_date", "party_name", "status", "custom_probability", "custom_country",
@@ -34,8 +37,36 @@ META = {
     "Sales Team": ["sales_person", "allocated_percentage"],
     "Sales Invoice": ["customer", "posting_date", "base_grand_total", "status"],
     "Salary Slip": ["employee", "net_pay"],
+    "Warehouse": ["company", "is_group", "disabled"],
+    "Bin": ["item_code", "warehouse", "actual_qty", "stock_value"],
+    "Item": ["item_code", "item_name", "description", "brand", "custom_part_number"],
+    "Batch": ["item", "manufacturing_date"],
+    "Sales Order": ["transaction_date", "custom_submission_date_time", "status", "company", "customer",
+                    "customer_name", "po_no", "base_net_total"],
+    "Sales Order Item": ["item_code", "brand", "qty", "delivered_qty", "base_net_rate", "base_net_amount",
+                         "delivery_date", "custom_eta_history", "prevdoc_docname", "item_name", "description"],
+    "Purchase Order": ["transaction_date", "status", "supplier", "supplier_name", "company", "is_internal_supplier"],
+    "Purchase Order Item": ["item_code", "qty", "received_qty", "sales_order"],
 }
-CHILD = {"Quotation Item": "items", "Sales Team": "sales_team"}
+CHILD = {"Quotation Item": "items", "Sales Team": "sales_team", "Sales Order Item": "items",
+         "Purchase Order Item": "items", "Sales Invoice Item": "items"}
+
+TODAY = date.today()
+MEA_CO, IN_CO = "Demo FZCO", "Avientek Electronics Trading PVT. LTD"
+
+
+def _so(name, status, company, customer, submitted, items, person, po_no=""):
+    return {"name": name, "docstatus": 0 if status == "Draft" else 1, "transaction_date": submitted[:10],
+            "custom_submission_date_time": submitted, "status": status, "company": company, "customer": customer,
+            "customer_name": customer, "po_no": po_no, "base_net_total": sum(i["base_net_amount"] for i in items),
+            "items": items, "sales_team": [{"sales_person": person, "allocated_percentage": 100}]}
+
+
+def _soi(code, brand, qty, delivered, rate, quotation=""):
+    return {"name": f"row-{secrets.token_hex(3)}", "item_code": code, "brand": brand, "qty": qty,
+            "delivered_qty": delivered, "base_net_rate": rate, "base_net_amount": qty * rate,
+            "delivery_date": "2026-12-31", "custom_eta_history": "ETA 20-Dec", "prevdoc_docname": quotation,
+            "item_name": code, "description": code}
 
 
 def _quote(name, date, status, prob, closing, customer, items, person):
@@ -70,7 +101,60 @@ DATA = {
                        "posting_date": f"2026-11-{i:02d}", "base_grand_total": 100.0 * i, "status": "Paid"}
                       for i in range(1, 8)],
     "Salary Slip": [{"name": "SAL-1", "docstatus": 1, "employee": "EMP-1", "net_pay": 5000}],
+    "Warehouse": [
+        {"name": "Stores - A", "company": MEA_CO, "is_group": 0, "disabled": 0},
+        {"name": "T1-7SEAS - A", "company": MEA_CO, "is_group": 0, "disabled": 0},
+        {"name": "DEMO-FZCO - A", "company": MEA_CO, "is_group": 0, "disabled": 0},
+        {"name": "Stores - INDIA", "company": IN_CO, "is_group": 0, "disabled": 0},
+        {"name": "All Warehouses - A", "company": MEA_CO, "is_group": 1, "disabled": 0},
+    ],
+    "Bin": [
+        {"name": "b1", "item_code": "P-1", "warehouse": "Stores - A", "actual_qty": 5, "stock_value": 5 * 367.0},
+        {"name": "b2", "item_code": "P-1", "warehouse": "T1-7SEAS - A", "actual_qty": 3, "stock_value": 3 * 367.0},
+        {"name": "b3", "item_code": "P-2", "warehouse": "Stores - A", "actual_qty": 10, "stock_value": 10 * 183.5},
+        {"name": "b4", "item_code": "P-1", "warehouse": "DEMO-FZCO - A", "actual_qty": 4, "stock_value": 4 * 367.0},
+        {"name": "b5", "item_code": "P-5", "warehouse": "Stores - INDIA", "actual_qty": 7, "stock_value": 7 * 36.7},
+    ],
+    "Item": [
+        {"name": "P-1", "item_code": "P-1", "item_name": "Crestron panel", "description": "<p>Touch panel</p>",
+         "brand": "Crestron", "custom_part_number": "CR-P1"},
+        {"name": "P-2", "item_code": "P-2", "item_name": "Absen tile", "description": "LED tile",
+         "brand": "Absen", "custom_part_number": "AB-P2"},
+        {"name": "P-5", "item_code": "P-5", "item_name": "Epson projector", "description": "Projector",
+         "brand": "Epson", "custom_part_number": "EP-P5"},
+    ],
+    "Batch": [
+        {"name": "B1", "item": "P-1", "manufacturing_date": (TODAY - timedelta(days=400)).isoformat()},
+        {"name": "B2", "item": "P-1", "manufacturing_date": (TODAY - timedelta(days=45)).isoformat()},
+    ],
+    "Sales Order": [
+        _so("SO-1", "To Deliver and Bill", MEA_CO, "Acme LLC", "2026-11-01 10:00:00",
+            [_soi("P-1", "Crestron", 4, 0, 500, "QN-0003")], "MIDHUN"),
+        _so("SO-2", "To Deliver and Bill", MEA_CO, "Beta Co", "2026-11-02 09:00:00",
+            [_soi("P-1", "Crestron", 6, 1, 520)], "SALEH"),
+        _so("SO-3", "Draft", MEA_CO, "Gamma", "2026-10-01 09:00:00", [_soi("P-2", "Absen", 3, 0, 200)], "MIDHUN"),
+        _so("SO-4", "To Deliver and Bill", MEA_CO, "Avientek Internal", "2026-09-01 09:00:00",
+            [_soi("P-2", "Absen", 5, 0, 200)], "MIDHUN"),
+        _so("SO-5", "To Deliver and Bill", IN_CO, "India Cust", "2026-11-03 09:00:00",
+            [_soi("P-5", "Epson", 2, 0, 100)], "Dhiraj"),
+        _so("SO-6", "Completed", MEA_CO, "Delta", "2026-08-01 09:00:00", [_soi("P-2", "Absen", 1, 1, 200)], "SALEH"),
+    ],
+    "Purchase Order": [
+        {"name": "PO-1", "docstatus": 1, "transaction_date": "2026-11-05", "status": "To Receive and Bill",
+         "supplier": "Crestron Inc", "supplier_name": "Crestron Inc", "company": MEA_CO, "is_internal_supplier": 0,
+         "items": [{"name": "pr1", "item_code": "P-1", "qty": 10, "received_qty": 2, "sales_order": "SO-2"}]},
+        {"name": "PO-2", "docstatus": 1, "transaction_date": "2026-11-06", "status": "To Receive and Bill",
+         "supplier": "Avientek Electronics", "supplier_name": "Avientek Electronics", "company": MEA_CO,
+         "is_internal_supplier": 1, "items": [{"name": "pr2", "item_code": "P-2", "qty": 50, "received_qty": 0,
+                                               "sales_order": ""}]},
+    ],
 }
+
+BATCH_ROWS = {MEA_CO: [
+    {"item": "P-1", "warehouse": "Stores - A", "batch": "B1", "balance_qty": 3},
+    {"item": "P-1", "warehouse": "T1-7SEAS - A", "batch": "B2", "balance_qty": 3},
+    {"item": "P-1", "warehouse": "DEMO-FZCO - A", "batch": "B1", "balance_qty": 4},
+]}
 
 
 def _match(value, op, target) -> bool:
@@ -158,9 +242,14 @@ def create_fake_erpnext() -> FastAPI:
         return {"message": len(rows)}
 
     @app.get("/api/method/frappe.desk.query_report.run")
-    async def run_report(report_name: str, request: Request):
+    async def run_report(report_name: str, request: Request, filters: str = "{}"):
         if user_of(request) == "Guest":
             return deny()
+        if report_name == "Batch-Wise Balance History":
+            company = json.loads(filters).get("company")
+            return {"message": {"columns": [{"fieldname": k, "label": k} for k in
+                                            ("item", "warehouse", "batch", "balance_qty")],
+                                "result": BATCH_ROWS.get(company, [])}}
         return {"message": {"columns": [{"fieldname": "customer", "label": "Customer"},
                                         "Outstanding:Currency:120"],
                             "result": [["Cust 1", 100.0], {"customer": "Cust 2", "outstanding": 50.0}]}}
@@ -216,7 +305,7 @@ FIELD_RE = re.compile(r"^(?:`tab(?P<child>[^`]+)`\.)?(?P<field>\w+)(?:\s+as\s+(?
 
 def _project(doctype, doc, fields):
     parsed = [FIELD_RE.match(f.strip()) for f in fields]
-    child_names = {m.group("child") for m in parsed if m and m.group("child")}
+    child_names = {m.group("child") for m in parsed if m and m.group("child") and m.group("child") != doctype}
     child = next(iter(child_names), None)
     child_rows = doc.get(CHILD.get(child, ""), []) if child else [None]
     out = []
@@ -226,7 +315,7 @@ def _project(doctype, doc, fields):
             if not m:
                 continue
             key = m.group("alias") or m.group("field")
-            src = crow if m.group("child") else doc
+            src = crow if m.group("child") and m.group("child") != doctype else doc
             row[key] = (src or {}).get(m.group("field"))
         out.append(row)
     return out
