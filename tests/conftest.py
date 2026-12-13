@@ -25,10 +25,17 @@ class FakeClaude:
     def __init__(self, script):
         self.script = list(script)
         self.requests = []
+        self.router_requests = []
+        self.router_reply = "standard"   # text, or an Exception to raise
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
         self.messages = SimpleNamespace(create=self._create)
 
     async def _create(self, **kwargs):
+        if isinstance(kwargs.get("system"), str) and kwargs["system"].startswith("You route"):
+            self.router_requests.append(kwargs)
+            if isinstance(self.router_reply, Exception):
+                raise self.router_reply
+            return text_response(self.router_reply)
         self.requests.append(kwargs)
         # snapshot messages: the agent mutates the same list later
         kwargs["messages"] = [dict(m) for m in kwargs["messages"]]

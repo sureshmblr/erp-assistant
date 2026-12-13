@@ -215,7 +215,7 @@
     return m;
   }
 
-  function fillMessage(m, md, attachments, isError, question) {
+  function fillMessage(m, md, attachments, isError, question, model) {
     m.classList.remove("pending");
     var bubble = m.querySelector(".bubble");
     bubble.innerHTML = window.renderMarkdown(md || "_(no answer)_");
@@ -238,7 +238,13 @@
         try { await api("/api/saved", { method: "POST", json: { title: title, question: question } }); toast("Saved"); loadSaved(); save.disabled = true; }
         catch (e) { toast(e.message); }
       });
-      actions.appendChild(save); m.appendChild(actions);
+      actions.appendChild(save);
+      if (model && model.name) {
+        var tag = el("span", "model-tag", model.name + " · " + model.tier);
+        tag.title = "Answered by " + model.id;
+        actions.appendChild(tag);
+      }
+      m.appendChild(actions);
     }
     m.scrollIntoView({ behavior: "smooth", block: "end" });
   }
@@ -252,7 +258,7 @@
     try {
       var res = await api("/api/chat", { method: "POST", json: { message: text, conversation_id: state.conversationId } });
       state.conversationId = res.conversation_id;
-      fillMessage(pending, res.reply, res.attachments, false, text);
+      fillMessage(pending, res.reply, res.attachments, false, text, res.model);
     } catch (e) {
       fillMessage(pending, e.message, [], true);
       if (e.status === 409) state.conversationId = null;

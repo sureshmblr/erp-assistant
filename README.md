@@ -31,6 +31,12 @@ ERP Assistant (FastAPI)
   report**; more follow the same pattern.
 * **Ad-hoc questions**: Claude answers with tables and links back into ERPNext. Any result table
   with 5+ rows can be downloaded as Excel, and any question can be saved and re-run in one click.
+* **Smart model routing** (`app/agent/router.py`): a quick Claude Haiku check classifies each
+  question. Simple lookups run on Haiku, everyday questions on Sonnet, and only complex analysis on
+  Opus. Models, effort levels and the highest allowed tier are set in `.env`; each answer shows the
+  model used, and the server log records the route and token usage (including cache hits).
+* **Prompt caching**: tool definitions, the system prompt and the conversation so far are cached, so
+  each tool step and follow-up question re-reads them at a fraction of the price.
 * **Uploads**: users can upload Excel files and ask about them alongside ERP data. Admins upload
   reference data (TEAM_REF, targets, stock-share contacts) used by reports.
 
@@ -62,6 +68,7 @@ nano .env
 #   ERP_BASE_URL=https://<your-site>.frappe.cloud
 #   ANTHROPIC_API_KEY=<key>
 #   SITE_ADDRESS=<your-ip-with-dashes>.sslip.io     e.g. 203-0-113-10.sslip.io
+#   APP_UID / APP_GID = output of `id -u` / `id -g` (so the app can write ./data)
 #   (sslip.io maps that name to your IP, so Caddy can get a free HTTPS certificate
 #    without buying a domain. Later just set SITE_ADDRESS=assistant.yourcompany.com.)
 
@@ -76,6 +83,8 @@ sudo docker compose logs -f app      # Ctrl+C to stop following
 Open `https://<your-ip-with-dashes>.sslip.io` and sign in with an ERPNext email and password.
 
 **Update to a new version:** `git pull && sudo docker compose up -d --build`
+
+**Check routing and cost:** `sudo docker compose logs app | grep -E "route|usage"`
 
 ### First-time checks
 

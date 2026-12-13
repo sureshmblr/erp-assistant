@@ -17,6 +17,7 @@ from ..reports.excel import rows_to_xlsx
 from ..roles import profiles_for
 from ..sessions import AppSession
 from ..storage import Storage
+from .router import ModelRouter, Route, supports_server_fallbacks
 from .tools import TOOLS, Attachment, ToolRunner
 
 log = logging.getLogger("assistant")
@@ -77,9 +78,10 @@ class Assistant:
         self.configured = bool(client or settings.anthropic_api_key)
         self.client = client or AsyncAnthropic(api_key=settings.anthropic_api_key or "not-configured")
         self.fallbacks = os.getenv("CLAUDE_FALLBACKS", "default").strip()
+        self.router = ModelRouter(self.client, settings.claude_model, settings.claude_effort)
 
     async def _create(self, **kwargs):
-        if self.fallbacks:
+        if self.fallbacks and supports_server_fallbacks(kwargs["model"]):
             return await self.client.beta.messages.create(betas=[FALLBACK_BETA], fallbacks=self.fallbacks, **kwargs)
         return await self.client.messages.create(**kwargs)
 
@@ -90,28 +92,39 @@ class Assistant:
             raise ConversationTooLong()
         system = build_system_prompt(self.adapter, session, self.settings.erp_type)
         runner = ToolRunner(self.adapter, self.storage, session, self.settings.erp_type)
+        previous = next((m["content"] for m in reversed(messages)
+                         if m["role"] == "user" and isinstance(m["content"], str)), None)
+        route = await self.router.choose(text, previous)
+        log.info("route user=%s tier=%s model=%s effort=%s (%s)", session.erp.profile.user_id,
+                 route.tier, route.model, route.effort, route.reason)
         start = len(messages)
         messages.append({"role": "user", "content": text})
         try:
-            return await self._loop(session, cid, messages, system, runner)
+            return await self._loop(session, cid, messages, system, runner, route)
         except Exception:
             del messages[start:]  # keep history valid if a call failed mid-turn
             raise
 
-    async def _loop(self, session: AppSession, cid: str, messages: list, system: str, runner: ToolRunner) -> dict:
+    async def _loop(self, session: AppSession, cid: str, messages: list, system: str, runner: ToolRunner,
+                    route: Route) -> dict:
         reply = ""
         steps = 0
         while True:
             steps += 1
             resp = await self._create(
-                model=self.settings.claude_model,
+                model=route.model,
                 max_tokens=16000,
+                # Breakpoint 1: tools + system prompt (stable per user per day).
                 system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
                 tools=TOOLS,
                 messages=messages,
+                # Breakpoint 2 (automatic): moves to the end of the conversation on every call, so each
+                # tool-loop step and follow-up question re-reads earlier turns from cache.
+                cache_control={"type": "ephemeral"},
                 thinking={"type": "adaptive"},
-                output_config={"effort": self.settings.claude_effort},
+                output_config={"effort": route.effort},
             )
+            _log_usage(session, resp)
             messages.append({"role": "assistant", "content": [_block(b) for b in resp.content]})
             text_out = "".join(getattr(b, "text", "") for b in resp.content if getattr(b, "type", "") == "text")
             if resp.stop_reason == "refusal":
@@ -150,7 +163,25 @@ class Assistant:
                                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                 attachments.append(Attachment(fid, fname, f"{title} data ({len(rows)} rows)"))
         return {"conversation_id": cid, "reply": reply.strip(),
-                "attachments": [a.__dict__ for a in attachments]}
+                "attachments": [a.__dict__ for a in attachments],
+                "model": {"tier": route.tier, "id": route.model, "name": _model_name(route.model)}}
+
+
+def _model_name(model_id: str) -> str:
+    for family in ("haiku", "sonnet", "opus", "fable"):
+        if family in model_id:
+            return family.capitalize()
+    return model_id
+
+
+def _log_usage(session: AppSession, resp: Any) -> None:
+    u = getattr(resp, "usage", None)
+    if u is None:
+        return
+    log.info("usage user=%s model=%s in=%s cache_write=%s cache_read=%s out=%s stop=%s",
+             session.erp.profile.user_id, getattr(resp, "model", "?"), getattr(u, "input_tokens", 0),
+             getattr(u, "cache_creation_input_tokens", 0), getattr(u, "cache_read_input_tokens", 0),
+             getattr(u, "output_tokens", 0), resp.stop_reason)
 
 
 def _block(b: Any) -> Any:

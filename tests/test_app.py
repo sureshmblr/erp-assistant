@@ -165,7 +165,9 @@ def test_chat_uses_tools_with_user_permissions(make_client):
     # system prompt is role-aware and read-only
     system = second["system"][0]["text"]
     assert "Sara Sales" in system and "READ-ONLY" in system and "pipeline" in system
-    assert second["model"] == "claude-opus-5-5"
+    assert second["model"] == "claude-sonnet-5-5"
+    assert second["cache_control"] == {"type": "ephemeral"}
+    assert second["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert second["thinking"] == {"type": "adaptive"}
     # follow-up keeps the conversation
     c.claude.script.append(text_response("Sure."))

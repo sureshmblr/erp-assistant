@@ -3,6 +3,8 @@ services:
     build: .
     restart: unless-stopped
     env_file: .env
+    # Run as the server user that owns ./data (set APP_UID/APP_GID in .env from `id -u` / `id -g`)
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
     volumes:
       - ./data:/srv/data          # saved questions, uploads, reference data
       - ./config:/srv/config:ro   # field map, roles, org settings (edit on the server)

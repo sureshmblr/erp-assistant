@@ -128,3 +128,4 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
   .user #user-name { display: none; }
   body { font-size: 15px; }
 }
+.model-tag { align-self: center; font-size: 12px; color: var(--muted); margin-left: auto; }

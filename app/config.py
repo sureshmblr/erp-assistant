@@ -27,7 +27,7 @@ class Settings:
     erp_type: str = field(default_factory=lambda: os.getenv("ERP_TYPE", "erpnext"))
     erp_base_url: str = field(default_factory=lambda: os.getenv("ERP_BASE_URL", "").rstrip("/"))
     anthropic_api_key: str = field(default_factory=lambda: os.getenv("ANTHROPIC_API_KEY", ""))
-    claude_model: str = field(default_factory=lambda: os.getenv("CLAUDE_MODEL", "claude-opus-5-5"))
+    claude_model: str = field(default_factory=lambda: os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5"))
     claude_effort: str = field(default_factory=lambda: os.getenv("CLAUDE_EFFORT", "medium"))
     admin_roles: list[str] = field(default_factory=lambda: _list("ADMIN_ROLES", "System Manager,Administrator"))
     cookie_secure: bool = field(default_factory=lambda: _bool("COOKIE_SECURE", True))
