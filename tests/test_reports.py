@@ -3,7 +3,7 @@ import io
 import openpyxl
 import pytest
 
-from tests.conftest import login, targets_bytes, team_ref_bytes
+from tests.conftest import contacts_bytes, login, targets_bytes, team_ref_bytes
 
 
 @pytest.fixture
@@ -167,3 +167,21 @@ def test_dashboard(admin):
     brands = {(r["Brand"], r["TEAM"], r["Month"]) for r in table(wb["BRAND Achievement"])}
     assert ("Crestron", "TEAM1", "NOV") in brands
     assert "invoiced 1,335" in body["summary"]
+
+
+def test_stock_offer(admin):
+    r = admin.post("/api/refdata/stock_contacts", files={"file": ("SHRSTCK.xlsx", contacts_bytes(), "application/octet-stream")})
+    assert r.status_code == 200
+    body, wb = run(admin, "stock_offer")
+    av = table(wb["Audio Visual- AV"])
+    # P-1 is fully allocated to SO-1/SO-2, so only Absen P-2 (10 free in Stores - A) is offered
+    assert [(x["Part number"], x["Warehouse location"], x["Free qty"]) for x in av] == [("AB-P2", "Stores - A", 10)]
+    assert table(wb["AV Display"])[0]["Brand"] == "Absen"
+    assert table(wb["Education-EDU"]) == []
+    rec = {x["Category"]: x for x in table(wb["Recipients by category"])}
+    assert rec["Audio Visual- AV"]["Contacts"] == 3
+    assert rec["AV Display"]["BCC (copy into the mail)"] == "nd@sms.example; sab@4f.example"
+    groups = table(wb["Mail groups (BCC)"])
+    assert len(groups) == 2 and groups[0]["Contacts"] == 2       # same permissions share one mail
+    assert groups[1]["BCC only"] == "raj@blink.example"          # duplicate row collapsed
+    assert "3 contacts in 2 BCC mail groups" in body["summary"]

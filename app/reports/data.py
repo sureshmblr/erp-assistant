@@ -183,15 +183,24 @@ class StockData:
     qty: dict[tuple[str, str], float]               # (item, warehouse) -> qty
     value: dict[tuple[str, str], float]             # (item, warehouse) -> stock value (company currency)
 
+    def _index(self) -> dict[str, list[str]]:
+        idx = getattr(self, "_by_item", None)
+        if idx is None:
+            idx = defaultdict(list)
+            for (i, w) in self.qty:
+                idx[i].append(w)
+            self._by_item = idx
+        return idx
+
     def item_qty(self, item: str) -> float:
-        return sum(q for (i, _), q in self.qty.items() if i == item)
+        return sum(self.qty[(item, w)] for w in self._index().get(item, []))
 
     def unit_price_usd(self, item: str, usd: float, company: str | None = None) -> float:
         q = v = 0.0
-        for (i, w), qty in self.qty.items():
-            if i == item and (company is None or self.warehouses.get(w) == company):
-                q += qty
-                v += self.value.get((i, w), 0.0)
+        for w in self._index().get(item, []):
+            if company is None or self.warehouses.get(w) == company:
+                q += self.qty[(item, w)]
+                v += self.value.get((item, w), 0.0)
         return (v / q) / usd if q > 0 else 0.0
 
 
@@ -342,9 +351,13 @@ class Allocation:
         return "green" if self.bal_to_deliver <= 0 else "yellow"
 
 
-def warehouse_preference(line: SOLine, stock: StockData, teamref: TeamRef) -> list[str]:
+def warehouse_preference(line: SOLine, stock: StockData, teamref: TeamRef,
+                         _cache: dict | None = None) -> list[str]:
     """1) the customer's team warehouses, 2) GENERAL of the SO company, 3) any of the SO company,
     4) any other warehouse not marked NOT IN USE."""
+    key = (norm(line.team), line.company)
+    if _cache is not None and key in _cache:
+        return _cache[key]
     whs = sorted(stock.warehouses)
     group = {w: teamref.warehouse_team.get(norm(w), "") for w in whs}
     usable = [w for w in whs if norm(group[w]) != "not in use"]
@@ -356,6 +369,8 @@ def warehouse_preference(line: SOLine, stock: StockData, teamref: TeamRef) -> li
     for w in first + second + third + usable:
         if w not in order:
             order.append(w)
+    if _cache is not None:
+        _cache[key] = order
     return order
 
 
@@ -368,13 +383,14 @@ def allocate(lines: list[SOLine], stock: StockData, teamref: TeamRef, rules: Rul
     for (i, _), q in remaining.items():
         item_avail[i] += q
     ordered = sorted(lines, key=lambda ln: (ln.submitted or "9999", ln.so, ln.row))
+    pref_cache: dict = {}
     allocs = []
     for ln in ordered:
         can = "draft" not in norm(ln.status) and norm(ln.so) not in skip
         a = Allocation(ln, can, available_before=item_avail[ln.item_code])
         if can and ln.yet_to_deliver > 0 and item_avail[ln.item_code] > 0:
             need = min(ln.yet_to_deliver, item_avail[ln.item_code])
-            for w in warehouse_preference(ln, stock, teamref):
+            for w in warehouse_preference(ln, stock, teamref, pref_cache):
                 have = remaining.get((ln.item_code, w), 0)
                 if have <= 0:
                     continue

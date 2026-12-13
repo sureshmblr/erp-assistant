@@ -108,9 +108,17 @@
       form.appendChild(el("p", "muted small", r.description));
       r.params.forEach(function (p) {
         var lab = el("label", "small", p.label);
-        var inp = el("input"); inp.name = p.name;
-        inp.type = p.type === "date" ? "date" : "text";
+        var inp;
+        if (p.type === "select" && p.options) {
+          inp = el("select");
+          p.options.forEach(function (o) { var opt = el("option", null, o); opt.value = o; inp.appendChild(opt); });
+        } else {
+          inp = el("input");
+          inp.type = p.type === "date" ? "date" : "text";
+        }
+        inp.name = p.name;
         if (p.default) inp.value = p.default;
+        if (p.help) lab.title = p.help;
         lab.appendChild(inp); form.appendChild(lab);
       });
       var run = el("button", "primary small-btn", "Run report"); run.type = "submit";
@@ -119,7 +127,7 @@
       form.addEventListener("submit", async function (ev) {
         ev.preventDefault();
         var params = {};
-        Array.prototype.forEach.call(form.querySelectorAll("input"), function (i) { if (i.value) params[i.name] = i.value; });
+        Array.prototype.forEach.call(form.querySelectorAll("input, select"), function (i) { if (i.value) params[i.name] = i.value; });
         run.disabled = true; run.textContent = "Running...";
         closeMenu();
         var pending = addMessage("assistant", "", { pending: "Running " + r.title + "..." });

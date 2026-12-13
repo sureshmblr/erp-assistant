@@ -27,8 +27,10 @@ ERP Assistant (FastAPI)
   Accounts, Stock, Purchasing, HR, Employee) that set the assistant's focus and starter questions.
   ERPNext still enforces what data each person can read.
 * **Fixed reports** (`app/reports/`): recurring reports are coded and tested so the numbers are
-  identical on every run. The AI can start them but never computes them. v1 ships the **Pipeline
-  report**; more follow the same pattern.
+  identical on every run. The AI can start them but never computes them. Available: **Pipeline**,
+  **Stock ageing & free stock**, **Stock allocation (MEA / India)**, **Sales target & performance**,
+  **Monthly dashboard** and **Free stock offer to customers**. Guessed field names and business-rule
+  assumptions are listed in [docs/REPORT_ASSUMPTIONS.md](docs/REPORT_ASSUMPTIONS.md).
 * **Ad-hoc questions**: Claude answers with tables and links back into ERPNext. Any result table
   with 5+ rows can be downloaded as Excel, and any question can be saved and re-run in one click.
 * **Smart model routing** (`app/agent/router.py`): a quick Claude Haiku check classifies each
@@ -88,7 +90,8 @@ Open `https://<your-ip-with-dashes>.sslip.io` and sign in with an ERPNext email 
 
 ### First-time checks
 
-1. Sign in as an admin (role `System Manager`) and upload **TEAM_REF** under *Reference data*.
+1. Sign in as an admin (role `System Manager`) and upload **TEAM_REF**, the **targets** file
+   (PM_CH_REF_DATA) and the **stock-share contact list** (SHRSTCK) under *Reference data*.
 2. Run the **Pipeline report**. Any ERPNext field the report can't find is listed in the reply and in
    a *Notes* sheet. Fix the names in `config/field_map.json` (custom fields usually start with
    `custom_`; see *Customize Form > Quotation* in ERPNext), then `sudo docker compose restart app`.
@@ -99,6 +102,7 @@ Open `https://<your-ip-with-dashes>.sslip.io` and sign in with an ERPNext email 
 | File | Purpose |
 |---|---|
 | `field_map.json` | ERPNext field names used by fixed reports (custom fields live here) |
+| `report_rules.json` | Exclusions, India companies, skip lists, margin rules and overrides |
 | `roles.json` | ERP role → assistant profile and starter questions |
 | `org.json` | Company currency, USD rate (3.67), pipeline start date |
 | `org_context.md` | Free-text business rules given to the assistant |
@@ -115,9 +119,8 @@ python scripts/demo_server.py   # UI demo at http://127.0.0.1:8765 (boss@example
 
 ## Roadmap
 
-1. Remaining fixed reports from the admin's current workflow: MEA stock allocation (FIFO),
-   stock ageing & free stock (company / team / warehouse), sales target & performance with margin
-   tracing, monthly dashboard, free-stock offer to customers.
+1. Check the fixed reports against real data and confirm the items in docs/REPORT_ASSUMPTIONS.md;
+   India quotation evaluation workbook.
 2. Charts in answers and a personal dashboard of saved questions.
 3. Confirmed write actions (create drafts) once read-only use is proven.
 4. Further ERP adapters.

@@ -87,6 +87,27 @@ def login(client, user="sales@example.com", pwd="sales-pass"):
     return r.json()
 
 
+def contacts_bytes():
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Index"
+    ws.append(["REGION", "Category_L1", "Category_L2", "Category_L3"])
+    ws.append(["Absen", "AV Display", "Pro- AV Products", "Audio Visual- AV"])
+    ws.append(["Crestron", "Audio Visual- AV", None, None])
+    d = wb.create_sheet("Data to share stock")
+    cats = ["Audio Visual- AV", "Pro- AV Products", "Education-EDU", "AV Display", "Unified Communication- UC",
+            "Unified Communication- UC- Logitech", "ETS Products"]
+    d.append(["SLNO", "TEAM", "Country", "Account Manager", "Date", "Company Name", "Contact Name", "Designation",
+              "Email ID"] + cats)
+    d.append([1, "TEAM2", "Saudi", "SA", None, "SMS", "Nadhir", "DM", "nd@sms.example", "x", "x", None, "x"])
+    d.append([2, "TEAM2", "Saudi", "VM", None, "4Front", "Sabarish", "SM", "sab@4f.example", "x", "x", None, "x"])
+    d.append([3, "TEAM6", "Qatar", "VM", None, "Blink", "Rajesh", "DE", "raj@blink.example", "x"])
+    d.append([3, "TEAM6", "Qatar", "VM", None, "Blink", "Rajesh", "DE", "raj@blink.example", "x"])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 def targets_bytes():
     wb = openpyxl.Workbook()
     ws = wb.active

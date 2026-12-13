@@ -7,8 +7,9 @@ from .dashboard import DashboardReport
 from .pipeline import PipelineReport
 from .sales_performance import SalesPerformanceReport
 from .stock_ageing import StockAgeingReport
+from .stock_offer import StockOfferReport
 
-REPORTS: dict[str, FixedReport] = {r.id: r for r in [PipelineReport(), StockAgeingReport(), AllocationReport(), SalesPerformanceReport(), DashboardReport()]}
+REPORTS: dict[str, FixedReport] = {r.id: r for r in [PipelineReport(), StockAgeingReport(), AllocationReport(), SalesPerformanceReport(), DashboardReport(), StockOfferReport()]}
 
 
 def available_reports(roles: list[str], is_admin: bool, erp_type: str) -> list[FixedReport]:

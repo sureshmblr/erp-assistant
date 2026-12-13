@@ -133,3 +133,51 @@ def load_targets(path: Path | None) -> list[dict]:
         return out
     finally:
         wb.close()
+
+
+def load_stock_contacts(path: Path | None) -> tuple[dict[str, set[str]], list[dict]]:
+    """SHRSTCK workbook. Sheet 'Index': brand | Category_L1 | Category_L2 | Category_L3.
+    Sheet 'Data to share stock': ... Email ID | one column per category marked 'x'.
+    Returns (brand -> categories, contacts with their permitted categories)."""
+    if not path:
+        return {}, []
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    try:
+        sheets = {_norm(ws.title): ws for ws in wb.worksheets}
+        brand_cats: dict[str, set[str]] = {}
+        idx = sheets.get("index")
+        if idx is not None:
+            for i, row in enumerate(idx.iter_rows(values_only=True)):
+                if i == 0 or not row or not row[0]:
+                    continue
+                cats = {str(c).strip() for c in row[1:4] if c}
+                brand_cats.setdefault(_norm(row[0]), set()).update(cats)
+        contacts: list[dict] = []
+        data = next((ws for name, ws in sheets.items() if name.startswith("data")), None)
+        if data is not None:
+            rows = data.iter_rows(values_only=True)
+            header = [str(h).strip() if h is not None else "" for h in next(rows, [])]
+            nh = [_norm(h) for h in header]
+            email_i = next((i for i, h in enumerate(nh) if "email" in h), None)
+            cat_start = (email_i + 1) if email_i is not None else len(header)
+
+            def col(name):
+                return next((i for i, h in enumerate(nh) if h.startswith(name)), None)
+            name_i, comp_i, team_i, country_i = col("contact"), col("company"), col("team"), col("country")
+            seen = set()
+            for r in rows:
+                if not r or email_i is None or email_i >= len(r) or not r[email_i]:
+                    continue
+                email = str(r[email_i]).strip()
+                cats = {header[i] for i in range(cat_start, min(len(header), len(r)))
+                        if header[i] and str(r[i] or "").strip().lower() == "x"}
+                key = (email.lower(), frozenset(cats))
+                if key in seen:
+                    continue
+                seen.add(key)
+                g = lambda i: str(r[i]).strip() if i is not None and i < len(r) and r[i] else ""  # noqa: E731
+                contacts.append({"email": email, "name": g(name_i), "company": g(comp_i), "team": g(team_i),
+                                 "country": g(country_i), "categories": cats})
+        return brand_cats, contacts
+    finally:
+        wb.close()

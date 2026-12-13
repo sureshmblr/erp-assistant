@@ -65,7 +65,8 @@ input, textarea { font: inherit; }
 .report { border-bottom: 1px solid var(--line); padding: 2px 0 6px; }
 .report-form { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 6px; }
 .report-form label { display: flex; flex-direction: column; gap: 4px; }
-.report-form input { padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; }
+.report-form input, .report-form select { padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; font: inherit; }
 .upload-btn { display: inline-block; border: 1px dashed var(--navy-2); color: var(--navy); border-radius: 8px;
   padding: 6px 10px; cursor: pointer; font-size: 13px; margin-bottom: 6px; }
 .refdata { padding: 6px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
