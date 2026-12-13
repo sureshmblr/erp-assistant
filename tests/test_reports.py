@@ -141,3 +141,29 @@ def test_sales_performance_jc_only(admin):
     rows = table(wb["Sales_Invoice_With_Margin"])
     assert [r["Sales Invoice"] for r in rows] == ["SINV-0014"]
     assert rows[0]["Net_Amount_USD"] == 100 and rows[0]["Margin Value USD"] == 30
+
+
+def test_dashboard(admin):
+    from datetime import date
+    upload_targets(admin)
+    body, wb = run(admin, "dashboard", year="2026")
+    assert wb.sheetnames[:5] == ["Total Achievement", "Team Achievement", "Total Brand Achievement",
+                                 "BRAND Achievement", "PM wise"]
+    total = {r["Month"]: r for r in table(wb["Total Achievement"])}
+    nov = total["NOV"]
+    assert nov["Invoiced"] == round(4900 / 3.67, 2) and nov["Margin"] == round(815 / 3.67, 2)
+    assert nov["Order Booked"] == round(5120 / 3.67, 2)          # SO-1 + SO-2; draft, internal and India out
+    assert nov["TARGET Revenue"] == 1400 and nov["TARGET Margin"] == 260
+    assert nov["% TR- Achievement"] == round(4900 / 3.67 / 1400 * 100, 1)
+    assert total["DEC"]["Pipeline"] == round(2500 / 3.67, 2)     # QN-0001: open, 75%, closes in December
+    assert total["JAN"]["Pipeline"] == round(999 / 3.67, 2)
+    if date.today().year == 2026:
+        cur = total[["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][date.today().month - 1]]
+        assert cur["Invoiceable"] == round(4080 / 3.67, 2)
+        assert "Current Month" in wb.sheetnames
+    teams = {(r["TEAM"], r["Month"]): r for r in table(wb["Team Achievement"])}
+    assert teams[("TEAM1", "NOV")]["TARGET Revenue"] == 1000
+    assert teams[("TEAM1", "NOV")]["Invoiced"] == round(3800 / 3.67, 2)
+    brands = {(r["Brand"], r["TEAM"], r["Month"]) for r in table(wb["BRAND Achievement"])}
+    assert ("Crestron", "TEAM1", "NOV") in brands
+    assert "invoiced 1,335" in body["summary"]
