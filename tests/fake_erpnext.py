@@ -209,6 +209,14 @@ def _match(value, op, target) -> bool:
 
 def create_fake_erpnext() -> FastAPI:
     app = FastAPI()
+
+    @app.middleware("http")
+    async def request_line_limit(request: Request, call_next):
+        # Like gunicorn on Frappe Cloud: request line longer than 4094 bytes -> 400.
+        line = f"{request.method} {request.url.path}?{request.url.query} HTTP/1.1"
+        if len(line) > 4094:
+            return JSONResponse({"message": f"Request Line is too large ({len(line)} > 4094)"}, status_code=400)
+        return await call_next(request)
     sessions: dict[str, str] = {}
     app.state.sessions = sessions
 
@@ -283,12 +291,29 @@ def create_fake_erpnext() -> FastAPI:
                                         "Outstanding:Currency:120"],
                             "result": [["Cust 1", 100.0], {"customer": "Cust 2", "outstanding": 50.0}]}}
 
+    @app.post("/api/method/frappe.client.get_list")
+    async def client_get_list(request: Request):
+        q = await request.form()
+        rows = list_rows(q["doctype"], q, request)
+        return rows if isinstance(rows, JSONResponse) else {"message": rows}
+
+    @app.post("/api/method/frappe.client.get_count")
+    async def client_get_count(request: Request):
+        q = await request.form()
+        if not can_read(user_of(request), q["doctype"]):
+            return deny()
+        return {"message": len(_apply_filters(q["doctype"], DATA.get(q["doctype"], []),
+                                              json.loads(q.get("filters") or "[]")))}
+
     @app.get("/api/resource/{doctype}")
     async def list_resource(doctype: str, request: Request):
+        rows = list_rows(doctype, request.query_params, request)
+        return rows if isinstance(rows, JSONResponse) else {"data": rows}
+
+    def list_rows(doctype, q, request):
         user = user_of(request)
         if not can_read(user, doctype):
             return deny()
-        q = request.query_params
         fields = json.loads(q.get("fields", '["name"]'))
         filters = json.loads(q.get("filters", "[]"))
         start, length = int(q.get("limit_start", 0)), int(q.get("limit_page_length", 20))
@@ -297,7 +322,7 @@ def create_fake_erpnext() -> FastAPI:
         rows = []
         for d in docs:
             rows.extend(_project(doctype, d, fields))
-        return {"data": rows[start:start + length]}
+        return rows[start:start + length]
 
     @app.get("/api/resource/{doctype}/{name}")
     async def get_resource(doctype: str, name: str, request: Request):
