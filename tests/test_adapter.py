@@ -50,3 +50,16 @@ async def test_users_do_not_share_cookies(adapter):
     assert (await adapter.list_records(b, "Salary Slip"))[0]["name"] == "SAL-1"
     with pytest.raises(ERPPermissionError):
         await adapter.list_records(a, "Salary Slip")
+
+
+async def test_long_queries_use_post(adapter):
+    """Big 'in' filters must not hit the 4094-byte request-line limit (allocation report bug)."""
+    s = await adapter.login("sales@example.com", "sales-pass")
+    names = ["SINV-0005", "SINV-0006"] + [f"ITEM-CODE-{i:05d}" for i in range(400)]
+    filters = [["name", "in", names]]
+    rows = await adapter.list_records(s, "Sales Invoice", fields=["name"], filters=filters, limit=50)
+    assert [r["name"] for r in rows] == ["SINV-0005", "SINV-0006"]
+    assert len(await adapter.list_all(s, "Sales Invoice", fields=["name"], filters=filters, page_size=1)) == 2
+    assert await adapter.count(s, "Sales Invoice", filters=filters) == 2
+    with pytest.raises(ERPPermissionError):
+        await adapter.list_records(s, "Salary Slip", filters=filters)

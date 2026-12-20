@@ -18,6 +18,9 @@ from .base import (
 
 LAYOUT_FIELDTYPES = {"Section Break", "Column Break", "Tab Break", "HTML", "Fold", "Heading", "Button"}
 TABLE_FIELDTYPES = {"Table", "Table MultiSelect"}
+# Frappe Cloud's gunicorn rejects request lines over 4094 bytes ("Request Line is too
+# large"). Longer queries (big "in" filters, many child-table fields) go as a POST body.
+MAX_GET_URL = 3000
 
 
 class ERPNextAdapter(ERPAdapter):
@@ -148,8 +151,13 @@ class ERPNextAdapter(ERPAdapter):
             params["order_by"] = order_by
         if group_by:
             params["group_by"] = group_by
-        data = await self._request(session, "GET", f"/api/resource/{quote(entity)}", params=params)
-        return data.get("data", [])
+        url = f"/api/resource/{quote(entity)}"
+        if _url_length(url, params) <= MAX_GET_URL:
+            data = await self._request(session, "GET", url, params=params)
+            return data.get("data", [])
+        data = await self._request(session, "POST", "/api/method/frappe.client.get_list",
+                                   data={"doctype": entity, **params})
+        return data.get("message") or []
 
     async def get_record(self, session, entity, name) -> dict:
         data = await self._request(session, "GET", f"/api/resource/{quote(entity)}/{quote(str(name), safe='')}")
@@ -159,7 +167,9 @@ class ERPNextAdapter(ERPAdapter):
         params = {"doctype": entity}
         if filters:
             params["filters"] = json.dumps(filters)
-        data = await self._request(session, "GET", "/api/method/frappe.client.get_count", params=params)
+        method = "GET" if _url_length("/api/method/frappe.client.get_count", params) <= MAX_GET_URL else "POST"
+        kw = {"params": params} if method == "GET" else {"data": params}
+        data = await self._request(session, method, "/api/method/frappe.client.get_count", **kw)
         return int(data.get("message") or 0)
 
     async def describe(self, session, entity) -> dict:
@@ -213,6 +223,10 @@ class ERPNextAdapter(ERPAdapter):
             "- Standard reports (e.g. 'Accounts Receivable', 'General Ledger', 'Stock Balance', 'Stock Ageing', "
             "'Sales Analytics') can be run with run_erp_report; most need 'company' and date filters."
         )
+
+
+def _url_length(path: str, params: dict) -> int:
+    return len(str(httpx.URL(path, params=params)))
 
 
 def _normalise_column(c: Any) -> dict:
